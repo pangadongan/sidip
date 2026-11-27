@@ -1,0 +1,1595 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Distribusi Pupuk - Laporan Penjualan & Surat Jalan</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Google Fonts: Inter & Courier Prime (for Invoice Print) -->
+    <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['Courier Prime', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Scrollbar for Dense ERP Tables */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* Print Styling - Memastikan hanya Invoice / Surat Jalan yang tercetak rapi */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #printArea, #printArea * {
+                visibility: visible;
+            }
+            #printArea {
+                position: fixed;
+                left: 0;
+                top: 0;
+                width: 100%;
+                margin: 0;
+                padding: 10px;
+                background: white !important;
+                color: black !important;
+                box-shadow: none !important;
+                border: none !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans antialiased">
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+            <div class="flex items-center gap-3">
+                <div class="bg-emerald-600 p-2.5 rounded-lg shadow-inner">
+                    <i class="fa-solid fa-seedling text-xl text-white"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-base sm:text-lg font-bold tracking-wide uppercase">Sistem Distribusi Pupuk</h1>
+                        <span class="text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded-full font-semibold">ERP PROTOTYPE</span>
+                    </div>
+                    <p class="text-xs text-slate-400">Modul Penjualan, Kontrol Piutang Kios & Surat Jalan Multi-Gudang</p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
+                <div class="hidden md:flex items-center gap-2 text-xs bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-700 mr-2">
+                    <i class="fa-regular fa-calendar text-emerald-400"></i>
+                    <span id="currentSystemDate">27 Nov 2026</span>
+                </div>
+                <button onclick="openNewInvoiceModal()" class="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-lg shadow transition flex items-center justify-center gap-2 cursor-pointer">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>Buat Faktur / Surat Jalan Baru</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="max-w-[1600px] mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+        <!-- Page Title & Breadcrumb -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-3">
+            <div class="flex items-center gap-2 text-slate-800">
+                <i class="fa-solid fa-table-list text-emerald-600 text-lg"></i>
+                <h2 class="text-lg sm:text-xl font-bold tracking-tight">LAPORAN PENJUALAN PUPUK</h2>
+            </div>
+            <div class="text-xs text-slate-500">
+                Login Petugas: <span class="font-semibold text-slate-700">YAYUK (Admin Penjualan)</span>
+            </div>
+        </div>
+
+        <!-- Summary Cards (Real-Time Metrics) -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- Card 1: Total Omzet -->
+            <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200/80 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Total Omzet Penjualan</p>
+                    <h3 id="statTotalOmzet" class="text-xl sm:text-2xl font-bold text-slate-800 mt-1">Rp 0</h3>
+                    <p id="statTotalFaktur" class="text-xs text-slate-400 mt-1">Dari 0 faktur aktif</p>
+                </div>
+                <div class="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-sack-dollar"></i>
+                </div>
+            </div>
+
+            <!-- Card 2: Total Piutang Belum Lunas -->
+            <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200/80 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Sisa Piutang (Belum Lunas)</p>
+                    <h3 id="statSisaPiutang" class="text-xl sm:text-2xl font-bold text-amber-600 mt-1">Rp 0</h3>
+                    <p id="statFakturKredit" class="text-xs text-slate-400 mt-1">0 faktur kredit berjalan</p>
+                </div>
+                <div class="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-hand-holding-dollar"></i>
+                </div>
+            </div>
+
+            <!-- Card 3: Faktur Lewat Jatuh Tempo -->
+            <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200/80 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Faktur Jatuh Tempo (Overdue)</p>
+                    <h3 id="statOverdueCount" class="text-xl sm:text-2xl font-bold text-rose-600 mt-1">0 Faktur</h3>
+                    <p id="statOverdueNominal" class="text-xs text-rose-500 font-medium mt-1">Senilai Rp 0</p>
+                </div>
+                <div class="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+            </div>
+
+            <!-- Card 4: Total Tonase Terjual -->
+            <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200/80 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Total Tonase Pupuk Terjual</p>
+                    <h3 id="statTotalTon" class="text-xl sm:text-2xl font-bold text-emerald-600 mt-1">0,00 Ton</h3>
+                    <p id="statTotalKgSak" class="text-xs text-slate-400 mt-1">0 KG (0 Sak)</p>
+                </div>
+                <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-truck-ramp-box"></i>
+                </div>
+            </div>
+        </section>
+
+        <!-- Main Card with ERP Tabs -->
+        <section class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+            
+            <!-- Tabs Header (Sesuai Referensi Gambar Klien) -->
+            <div class="bg-slate-50 border-b border-slate-200 px-3 pt-3 flex flex-wrap gap-1.5">
+                <button onclick="switchTab('faktur')" id="tabBtn-faktur" class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-bold rounded-t-lg border-t border-x border-slate-200 bg-white text-emerald-700 shadow-sm -mb-px transition cursor-pointer">
+                    <i class="fa-solid fa-file-invoice mr-1.5"></i>DATA FAKTUR PENJUALAN
+                </button>
+                <button onclick="switchTab('pembayaran')" id="tabBtn-pembayaran" class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-t-lg border-t border-x border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-200/50 transition cursor-pointer">
+                    <i class="fa-solid fa-money-bill-transfer mr-1.5"></i>LAPORAN PEMBAYARAN KREDIT PUPUK
+                </button>
+                <button onclick="switchTab('pupuk')" id="tabBtn-pupuk" class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-t-lg border-t border-x border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-200/50 transition cursor-pointer">
+                    <i class="fa-solid fa-cubes-stacked mr-1.5"></i>LAPORAN PUPUK TERJUAL
+                </button>
+            </div>
+
+            <!-- ===================================================================== -->
+            <!-- TAB 1: DATA FAKTUR PENJUALAN                                          -->
+            <!-- ===================================================================== -->
+            <div id="tabContent-faktur" class="p-4 space-y-4">
+                
+                <!-- Filter Controls Panel (Mengadopsi Layout Referensi Klien) -->
+                <div class="bg-slate-50/80 p-3.5 rounded-xl border border-slate-200 space-y-3">
+                    <!-- Row 1 Filters -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5">
+                        <!-- Search Customer / No Nota -->
+                        <div class="lg:col-span-4 relative">
+                            <div class="flex">
+                                <input type="text" id="filterSearch" oninput="applyFilters()" placeholder="Cari Nama Customer atau No. Nota (cth: ahimsa)..." class="w-full text-xs sm:text-sm bg-white border border-slate-300 rounded-l-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500">
+                                <span class="inline-flex items-center px-3 bg-slate-200 border border-l-0 border-slate-300 rounded-r-lg text-slate-600 text-xs font-semibold">
+                                    <i class="fa-solid fa-magnifying-glass mr-1.5"></i> CUSTOMER / NOTA
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Filter Perusahaan -->
+                        <div class="lg:col-span-2">
+                            <select id="filterPerusahaan" onchange="applyFilters()" class="w-full text-xs sm:text-sm bg-white border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                <option value="ALL">PERUSAHAAN: SEMUA</option>
+                                <option value="ASMP">ASMP</option>
+                                <option value="MRA">MRA (Maulana Raya Abadi)</option>
+                            </select>
+                        </div>
+
+                        <!-- Filter Jenis Bayar -->
+                        <div class="lg:col-span-2">
+                            <select id="filterJenisBayar" onchange="applyFilters()" class="w-full text-xs sm:text-sm bg-white border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                <option value="ALL">JENIS: SEMUA</option>
+                                <option value="KREDIT">KREDIT</option>
+                                <option value="TUNAI">TUNAI</option>
+                            </select>
+                        </div>
+
+                        <!-- Filter Status Pelunasan -->
+                        <div class="lg:col-span-2">
+                            <select id="filterStatus" onchange="applyFilters()" class="w-full text-xs sm:text-sm bg-white border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                <option value="ALL">STATUS: SEMUA</option>
+                                <option value="BELUM LUNAS">BELUM LUNAS</option>
+                                <option value="LUNAS">LUNAS</option>
+                            </select>
+                        </div>
+
+                        <!-- Filter Jalur PIC -->
+                        <div class="lg:col-span-2">
+                            <select id="filterPic" onchange="applyFilters()" class="w-full text-xs sm:text-sm bg-white border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                <option value="ALL">JALUR: TAMPIL SEMUA</option>
+                                <option value="KOMERSIL">KOMERSIL</option>
+                                <option value="SUBSIDI">SUBSIDI</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Row 2 Filters: Date Ranges & Action Buttons -->
+                    <div class="flex flex-wrap items-end justify-between gap-3 pt-1">
+                        <div class="flex flex-wrap items-center gap-3">
+                            <!-- Tanggal Transaksi -->
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tanggal Transaksi (Dari - Sampai)</label>
+                                <div class="flex items-center gap-1">
+                                    <input type="date" id="filterTglStart" onchange="applyFilters()" class="text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                    <span class="text-slate-400 text-xs">-</span>
+                                    <input type="date" id="filterTglEnd" onchange="applyFilters()" class="text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                            </div>
+
+                            <!-- Tanggal Jatuh Tempo -->
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tanggal Jatuh Tempo (Maksimal)</label>
+                                <div class="flex items-center gap-1">
+                                    <input type="date" id="filterJtEnd" onchange="applyFilters()" class="text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                            </div>
+
+                            <!-- Checkbox Tampilkan Terhapus (Soft Delete) -->
+                            <div class="flex items-center pt-4">
+                                <label class="inline-flex items-center gap-2 cursor-pointer select-none bg-white px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50">
+                                    <input type="checkbox" id="filterDeleted" onchange="applyFilters()" class="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4">
+                                    <span class="text-xs font-medium text-slate-700">Tampilkan Terhapus</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Utility Buttons: Reset & Download Excel -->
+                        <div class="flex items-center gap-2">
+                            <button onclick="resetFilters()" class="text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-3.5 py-2 rounded-lg shadow-xs transition flex items-center gap-1.5 cursor-pointer">
+                                <i class="fa-solid fa-rotate-right text-slate-500"></i>
+                                <span>Reset Tampilan</span>
+                            </button>
+                            <button onclick="exportToCSV()" class="text-xs font-semibold bg-emerald-700 hover:bg-emerald-600 text-white px-3.5 py-2 rounded-lg shadow-xs transition flex items-center gap-1.5 cursor-pointer">
+                                <i class="fa-solid fa-file-excel"></i>
+                                <span>Download Excel (CSV)</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Dense ERP Data Table -->
+                <div class="overflow-x-auto border border-slate-300 rounded-lg shadow-xs">
+                    <table class="w-full text-left border-collapse whitespace-nowrap">
+                        <thead>
+                            <tr class="bg-neutral-800 text-white text-[11px] uppercase tracking-wider">
+                                <th class="py-2.5 px-3 border-r border-neutral-700">Kode / No. Nota</th>
+                                <th class="py-2.5 px-3 border-r border-neutral-700 text-center">Perusahaan</th>
+                                <th class="py-2.5 px-3 border-r border-neutral-700">Waktu Entry <i class="fa-solid fa-caret-down ml-1 text-slate-400"></i></th>
+                                <th class="py-2.5 px-3 border-r border-neutral-700 text-center">Tgl Transaksi</th>
+                                <th class="py-2.5 px-3 border-r border-neutral-700 text-center" colspan="2">Jatuh Tempo (Tgl & Selisih)</th>
+                                <th class="py-2.5 px-3 border-r border-neutral-700">Customer</th>
+                                <th class="py-2.5 px-3 border-r border-neutral-700 text-center">Petugas</th>
+                                <th class="py-2.5 px-3 border-r border-neutral-700 text-right">B. Angkut</th>
+                                <th class="py-2.5 px-3 border-r border-neutral-700 text-right">Total</th>
+                                <th class="py-2.5 px-3 border-r border-neutral-700 text-center">Pelunasan</th>
+                                <th class="py-2.5 px-3 border-r border-neutral-700 text-right">Sisa Kredit</th>
+                                <th class="py-2.5 px-3 text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="fakturTableBody" class="divide-y divide-slate-200 text-xs">
+                            <!-- Rows rendered dynamically via JS -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Table Footer Legend -->
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center text-[11px] text-slate-500 gap-2 pt-1">
+                    <div id="tableRowCount">Menampilkan 0 data faktur</div>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span> Lewat Jatuh Tempo (Overdue)</span>
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span> Mendekati Jatuh Tempo</span>
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span> Lunas / Tunai</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===================================================================== -->
+            <!-- TAB 2: LAPORAN PEMBAYARAN KREDIT PUPUK                                -->
+            <!-- ===================================================================== -->
+            <div id="tabContent-pembayaran" class="p-4 space-y-4 hidden">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-amber-50/70 border border-amber-200 p-3.5 rounded-xl">
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-800">Riwayat Pembayaran & Pelunasan Piutang Kios</h3>
+                        <p class="text-xs text-slate-600">Setiap cicilan yang diinput akan otomatis memotong Sisa Kredit pada faktur terkait.</p>
+                    </div>
+                    <button onclick="openPaymentModal()" class="bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold px-4 py-2 rounded-lg shadow-xs transition flex items-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>Input Pembayaran Cicilan</span>
+                    </button>
+                </div>
+
+                <div class="overflow-x-auto border border-slate-300 rounded-lg">
+                    <table class="w-full text-left border-collapse whitespace-nowrap">
+                        <thead>
+                            <tr class="bg-neutral-800 text-white text-[11px] uppercase tracking-wider">
+                                <th class="py-2.5 px-3 border-r border-neutral-700">No. Bukti Bayar</th>
+                                <th class="py-2.5 px-3 border-r border-neutral-700">Tgl Bayar</th>
+                                <th class="py-2.5 px-3 border-r border-neutral-700">No. Faktur / Nota</th>
+                                <th class="py-2.5 px-3 border-r border-neutral-700">Nama Customer</th>
+                                <th class="py-2.5 px-3 border-r border-neutral-700 text-center">Metode / Rekening</th>
+                                <th class="py-2.5 px-3 border-r border-neutral-700 text-right">Nominal Dibayar</th>
+                                <th class="py-2.5 px-3 border-r border-neutral-700">Keterangan</th>
+                                <th class="py-2.5 px-3 text-center">Petugas</th>
+                            </tr>
+                        </thead>
+                        <tbody id="pembayaranTableBody" class="divide-y divide-slate-200 text-xs">
+                            <!-- Rendered via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ===================================================================== -->
+            <!-- TAB 3: LAPORAN PUPUK TERJUAL (REKAPITULASI TONASE & SAK)              -->
+            <!-- ===================================================================== -->
+            <div id="tabContent-pupuk" class="p-4 space-y-4 hidden">
+                <div class="bg-emerald-50/70 border border-emerald-200 p-3.5 rounded-xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-800">Rekapitulasi Volume Penjualan Pupuk (Sak, Kilogram & Tonase)</h3>
+                        <p class="text-xs text-slate-600">Dihitung otomatis dari seluruh faktur aktif berdasarkan konversi berat per kemasan sak.</p>
+                    </div>
+                    <span class="text-xs font-semibold bg-emerald-700 text-white px-3 py-1 rounded-full">Konversi Otomatis Aktif</span>
+                </div>
+
+                <div class="overflow-x-auto border border-slate-300 rounded-lg">
+                    <table class="w-full text-left border-collapse whitespace-nowrap">
+                        <thead>
+                            <tr class="bg-neutral-800 text-white text-[11px] uppercase tracking-wider">
+                                <th class="py-2.5 px-3 border-r border-neutral-700 text-center">No</th>
+                                <th class="py-2.5 px-3 border-r border-neutral-700">Nama Pupuk</th>
+                                <th class="py-2.5 px-3 border-r border-neutral-700 text-center">Jalur / Kategori</th>
+                                <th class="py-2.5 px-3 border-r border-neutral-700 text-center">Gudang Asal</th>
+                                <th class="py-2.5 px-3 border-r border-neutral-700 text-right">Total Terjual (Sak)</th>
+                                <th class="py-2.5 px-3 border-r border-neutral-700 text-right">Total Berat (KG)</th>
+                                <th class="py-2.5 px-3 border-r border-neutral-700 text-right">Total Tonase (Ton)</th>
+                                <th class="py-2.5 px-3 text-right">Total Nilai Penjualan (Rp)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="pupukTableBody" class="divide-y divide-slate-200 text-xs">
+                            <!-- Rendered via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- ========================================================================= -->
+    <!-- MODAL 1: PRATINJAU CETAK INVOICE & SURAT JALAN (REPRINT)                  -->
+    <!-- ========================================================================= -->
+    <div id="printModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-50 hidden items-center justify-center p-2 sm:p-4 overflow-y-auto">
+        <div class="bg-white rounded-xl shadow-2xl max-w-4xl w-full overflow-hidden my-auto border border-slate-300">
+            <!-- Modal Toolbar (Hidden on Print) -->
+            <div class="bg-slate-800 text-white px-4 py-3 flex justify-between items-center no-print">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-print text-emerald-400"></i>
+                    <span class="text-sm font-bold">Pratinjau Cetak Faktur Penjualan & Surat Jalan (3-in-1)</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="window.print()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-4 py-2 rounded-lg flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-print"></i>
+                        <span>Cetak Dokumen (Print)</span>
+                    </button>
+                    <button onclick="closeModal('printModal')" class="bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-bold px-3 py-2 rounded-lg cursor-pointer">
+                        <i class="fa-solid fa-xmark"></i> Tutup
+                    </button>
+                </div>
+            </div>
+
+            <!-- Printable Document Area (Desain persis referensi gambar kedua klien) -->
+            <div class="p-4 sm:p-8 bg-slate-200/60 overflow-x-auto">
+                <div id="printArea" class="bg-white p-6 sm:p-8 mx-auto max-w-[820px] shadow-md border border-slate-300 text-black font-sans text-[13px] leading-snug">
+                    
+                    <!-- Top Header: Logo, Company Info & Customer Info -->
+                    <div class="flex flex-col sm:flex-row justify-between items-start gap-4 pb-3">
+                        <!-- Left: Company Identity -->
+                        <div class="flex items-start gap-3">
+                            <!-- Custom SVG Logo mirip MRA di gambar klien -->
+                            <div id="docLogoBox" class="w-16 h-16 border-2 border-emerald-700 flex flex-col items-center justify-center p-1 shrink-0 bg-white">
+                                <svg viewBox="0 0 64 64" class="w-12 h-12">
+                                    <path d="M32 8 C26 16, 26 24, 32 30 C38 24, 38 16, 32 8 Z" fill="#84cc16"/>
+                                    <path d="M22 14 C16 20, 18 28, 25 31 C28 24, 26 18, 22 14 Z" fill="#65a30d"/>
+                                    <path d="M42 14 C48 20, 46 28, 39 31 C36 24, 38 18, 42 14 Z" fill="#65a30d"/>
+                                    <text x="32" y="52" font-family="Arial, sans-serif" font-weight="900" font-size="22" fill="#15803d" text-anchor="middle">mra</text>
+                                </svg>
+                            </div>
+                            <div>
+                                <h2 id="docCompanyName" class="text-lg font-bold tracking-wide uppercase text-black">MAULANA RAYA ABADI</h2>
+                                <p class="text-xs">Alamat Kantor :</p>
+                                <p id="docCompanyAddress" class="text-xs">Ds. Durenan Kec. Durenan<br>Kab. Trenggalek</p>
+                                <p id="docCompanyPhone" class="text-xs">No. HP / WA : 0852 3176 1006</p>
+                            </div>
+                        </div>
+
+                        <!-- Right: Kepada Yth -->
+                        <div class="sm:w-64 pt-1">
+                            <p class="text-xs">Kepada Yth. Bpk/Ibu :</p>
+                            <p id="docCustomerName" class="font-bold text-sm uppercase">P. HARIS AHEMSA</p>
+                            <p id="docCustomerCity" class="text-xs uppercase">GRESIK</p>
+                            <p class="text-xs mt-0.5">No Telp. : <span id="docCustomerPhone">0822-3152-3919</span></p>
+                        </div>
+                    </div>
+
+                    <!-- Invoice Metadata Grid -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1 text-xs mb-2">
+                        <div class="space-y-0.5">
+                            <div class="flex">
+                                <span class="w-32">No. Nota / Tanggal</span>
+                                <span>: <strong id="docNoNota">PJ260000003674</strong> - <span id="docTglTransaksi">23/11/2026</span></span>
+                            </div>
+                            <div class="flex">
+                                <span class="w-32">Jenis / Jatuh Tempo</span>
+                                <span>: <span id="docJenisBayar">Kredit</span> / <span id="docJatuhTempo">23/11/2026</span></span>
+                            </div>
+                            <div class="flex">
+                                <span class="w-32">PIC</span>
+                                <span>: <span id="docPic">KOMERSIL</span></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Items Table (Persis garis horizontal atas & bawah seperti referensi) -->
+                    <table class="w-full text-xs border-collapse mt-1">
+                        <thead>
+                            <tr class="border-t border-b border-black">
+                                <th class="py-1.5 px-1 text-left w-8">No.</th>
+                                <th class="py-1.5 px-1 text-left">Nama Barang</th>
+                                <th class="py-1.5 px-1 text-center w-12">Gd.</th>
+                                <th class="py-1.5 px-1 text-left w-28">Nomor SO</th>
+                                <th class="py-1.5 px-1 text-right w-14">Sak</th>
+                                <th class="py-1.5 px-1 text-right w-28">Jumlah (Satuan)</th>
+                                <th class="py-1.5 px-1 text-right w-24">Harga Satuan</th>
+                                <th class="py-1.5 px-1 text-right w-28">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody id="docItemsBody" class="border-b border-black">
+                            <!-- Item rows rendered via JS -->
+                        </tbody>
+                    </table>
+
+                    <!-- Bottom Section: Tambahan Notes (Left) & Totals (Right) -->
+                    <div class="flex flex-col sm:flex-row justify-between items-start mt-2 gap-4">
+                        <!-- Left: Tambahan & Rekening -->
+                        <div class="text-xs space-y-0.5 flex-1">
+                            <p class="font-semibold">Tambahan :</p>
+                            <p>1. Nota ini juga berlaku sebagai Pas / Surat Jalan</p>
+                            <p>2. Nota ini juga berlaku sebagai penyerah terima barang</p>
+                            <p>3. Dikirim Tanggal : <span id="docTglKirim" class="font-medium">-</span></p>
+                            <p>4. No. Pol. kendaraan : <span id="docNoPol" class="font-medium uppercase">-</span></p>
+                            <p id="docRekening">5. BRI : 0177-01-001798-56-0 / BCA : 324-815-1899</p>
+                        </div>
+
+                        <!-- Right: Sub Total, Diskon, Biaya Angkut, TOTAL -->
+                        <div class="w-full sm:w-64 text-xs">
+                            <div class="flex justify-between py-0.5">
+                                <span>Sub Total</span>
+                                <span id="docSubTotal" class="font-medium">19,700,000</span>
+                            </div>
+                            <div class="flex justify-between py-0.5">
+                                <span>Diskon :</span>
+                                <span id="docDiskon">0</span>
+                            </div>
+                            <div id="docBiayaAngkutRow" class="flex justify-between py-0.5 hidden">
+                                <span>Biaya Angkut :</span>
+                                <span id="docBiayaAngkut">0</span>
+                            </div>
+                            <div class="flex justify-between py-1 border-t border-black font-bold text-sm mt-0.5">
+                                <span>TOTAL :</span>
+                                <span id="docGrandTotal">19,700,000</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Signature Boxes (Sopir, Pengirim + Stempel Digital, Penerima) -->
+                    <div class="mt-4 grid grid-cols-3 border border-black text-center text-xs max-w-lg">
+                        <div class="border-r border-black p-2 h-24 flex flex-col justify-between">
+                            <span>Sopir</span>
+                            <span id="docSopirName" class="text-slate-600">-</span>
+                            <div class="border-b border-black w-3/4 mx-auto"></div>
+                        </div>
+                        <div class="border-r border-black p-2 h-24 flex flex-col justify-between relative">
+                            <span>Pengirim</span>
+                            <!-- Stempel & Paraf SVG Simulasi seperti gambar klien -->
+                            <div class="absolute inset-0 flex items-center justify-center pointer-events-none opacity-85">
+                                <div class="border-2 border-emerald-700 text-emerald-700 px-2 py-0.5 -rotate-6 font-bold text-[10px] bg-white/40">
+                                    MAULANA RAYA ABADI
+                                </div>
+                            </div>
+                            <div class="border-b border-black w-3/4 mx-auto relative z-10"></div>
+                        </div>
+                        <div class="p-2 h-24 flex flex-col justify-between">
+                            <span>Penerima</span>
+                            <span></span>
+                            <div class="border-b border-black w-3/4 mx-auto"></div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- MODAL 2: FORM BUAT FAKTUR / SURAT JALAN BARU                              -->
+    <!-- ========================================================================= -->
+    <div id="newInvoiceModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-50 hidden items-center justify-center p-2 sm:p-4 overflow-y-auto">
+        <div class="bg-white rounded-xl shadow-2xl max-w-3xl w-full overflow-hidden my-auto border border-slate-200">
+            <div class="bg-emerald-800 text-white px-5 py-3.5 flex justify-between items-center">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-file-circle-plus"></i>
+                    <h3 class="text-sm sm:text-base font-bold">Input Transaksi Penjualan & Surat Jalan Pupuk</h3>
+                </div>
+                <button onclick="closeModal('newInvoiceModal')" class="text-emerald-200 hover:text-white cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <form id="newInvoiceForm" onsubmit="submitNewInvoice(event)" class="p-5 space-y-4 text-xs sm:text-sm max-h-[85vh] overflow-y-auto">
+                
+                <!-- Section 1: Header Faktur -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Perusahaan Penerbit *</label>
+                        <select id="inPerusahaan" required class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs">
+                            <option value="MRA">MRA - Maulana Raya Abadi</option>
+                            <option value="ASMP">ASMP - CV ASMP</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Transaksi *</label>
+                        <input type="date" id="inTglTransaksi" required class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Jalur / PIC *</label>
+                        <select id="inPic" required class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs">
+                            <option value="KOMERSIL">KOMERSIL (Non-Subsidi)</option>
+                            <option value="SUBSIDI">SUBSIDI (KPL / e-RDKK)</option>
+                        </select>
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Customer / Kios *</label>
+                        <input type="text" id="inCustomer" required placeholder="Contoh: KIOS TANI MAKMUR / CV AHIMSA..." class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs uppercase">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Kota / Wilayah *</label>
+                        <input type="text" id="inKota" required placeholder="Contoh: GRESIK / TRENGGALEK" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs uppercase">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">No. Telp Customer</label>
+                        <input type="text" id="inTelp" placeholder="0812-xxxx-xxxx" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Metode Pembayaran *</label>
+                        <select id="inJenisBayar" onchange="toggleJatuhTempoInput()" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs">
+                            <option value="KREDIT">KREDIT (Tempo)</option>
+                            <option value="TUNAI">TUNAI (Cash / Transfer Lunas)</option>
+                        </select>
+                    </div>
+                    <div id="inJatuhTempoWrapper">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Jatuh Tempo *</label>
+                        <input type="date" id="inJatuhTempo" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs">
+                    </div>
+                </div>
+
+                <!-- Section 2: Detail Barang Pupuk & Konversi Otomatis -->
+                <div class="bg-emerald-50/60 p-3.5 rounded-xl border border-emerald-200 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-emerald-900 uppercase"><i class="fa-solid fa-box-open mr-1"></i> Rincian Pupuk & Konversi Satuan</span>
+                        <span class="text-[11px] text-emerald-700 font-medium">1 Sak = 50 KG (Otomatis)</span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Pilih Jenis Pupuk *</label>
+                            <select id="inProduk" onchange="onProductChange()" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs">
+                                <option value="UREA NITREA @50KG" data-harga="9850" data-berat="50">UREA NITREA @50KG (Rp 9.850/kg)</option>
+                                <option value="NPK PHONSKA PLUS @50KG" data-harga="11500" data-berat="50">NPK PHONSKA PLUS @50KG (Rp 11.500/kg)</option>
+                                <option value="PUPUK ZA PETRO @50KG" data-harga="6200" data-berat="50">PUPUK ZA PETRO @50KG (Rp 6.200/kg)</option>
+                                <option value="SP-36 KOMERSIL @50KG" data-harga="8900" data-berat="50">SP-36 KOMERSIL @50KG (Rp 8.900/kg)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Gudang Asal *</label>
+                            <select id="inGudang" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs">
+                                <option value="G1">G1 (Gudang Utama)</option>
+                                <option value="G2">G2 (Gudang Timur)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor SO Pabrik *</label>
+                            <input type="text" id="inNomorSo" required value="3101603510" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Jumlah (Sak) *</label>
+                            <input type="number" id="inQtySak" min="1" value="40" oninput="recalculateNewInvoice()" required class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Konversi Berat (KG)</label>
+                            <input type="text" id="inQtyKgDisplay" readonly value="2.000 KG" class="w-full bg-slate-100 border border-slate-300 rounded-lg px-3 py-2 text-xs font-bold text-emerald-700">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Harga Satuan / KG (Rp) *</label>
+                            <input type="number" id="inHargaKg" min="100" value="9850" oninput="recalculateNewInvoice()" required class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Subtotal Pupuk (Rp)</label>
+                            <input type="text" id="inSubtotalDisplay" readonly value="19.700.000" class="w-full bg-slate-100 border border-slate-300 rounded-lg px-3 py-2 text-xs font-bold text-slate-800">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Section 3: Logistik Surat Jalan & Biaya Tambahan -->
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">No. Pol Kendaraan</label>
+                        <input type="text" id="inNoPol" placeholder="AG 8921 UT" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs uppercase">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Sopir</label>
+                        <input type="text" id="inSopir" placeholder="Pak Budi" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Biaya Angkut (Rp)</label>
+                        <input type="number" id="inBiayaAngkut" min="0" value="0" oninput="recalculateNewInvoice()" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Diskon (Rp)</label>
+                        <input type="number" id="inDiskon" min="0" value="0" oninput="recalculateNewInvoice()" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs">
+                    </div>
+                </div>
+
+                <!-- Grand Total Preview & Submit -->
+                <div class="flex flex-col sm:flex-row justify-between items-center bg-slate-900 text-white p-4 rounded-xl gap-3">
+                    <div>
+                        <span class="text-xs text-slate-400 block">Total Tagihan Akhir Faktur:</span>
+                        <span id="inGrandTotalDisplay" class="text-xl font-bold text-emerald-400">Rp 19.700.000</span>
+                    </div>
+                    <div class="flex gap-2 w-full sm:w-auto">
+                        <button type="button" onclick="closeModal('newInvoiceModal')" class="flex-1 sm:flex-none px-4 py-2.5 bg-slate-700 hover:bg-slate-600 rounded-lg text-xs font-semibold cursor-pointer">Batal</button>
+                        <button type="submit" class="flex-1 sm:flex-none px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 rounded-lg text-xs font-bold shadow cursor-pointer">
+                            <i class="fa-solid fa-floppy-disk mr-1.5"></i> Simpan & Terbitkan Nota
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- MODAL 3: INPUT PEMBAYARAN CICILAN KREDIT                                  -->
+    <!-- ========================================================================= -->
+    <div id="paymentModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200">
+            <div class="bg-amber-600 text-white px-5 py-3.5 flex justify-between items-center">
+                <h3 class="text-sm font-bold"><i class="fa-solid fa-money-bill-wave mr-1.5"></i> Input Pembayaran Piutang Pupuk</h3>
+                <button onclick="closeModal('paymentModal')" class="text-amber-100 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form onsubmit="submitPayment(event)" class="p-5 space-y-3 text-xs">
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Pilih Faktur Belum Lunas *</label>
+                    <select id="payFakturSelect" onchange="onSelectPayFaktur()" required class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs">
+                        <!-- Options populated via JS -->
+                    </select>
+                </div>
+                <div class="bg-amber-50 p-3 rounded-lg border border-amber-200 flex justify-between items-center">
+                    <span class="text-slate-600">Sisa Kredit Saat Ini:</span>
+                    <span id="paySisaInfo" class="font-bold text-sm text-rose-600">Rp 0</span>
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Tanggal Pembayaran *</label>
+                    <input type="date" id="payTanggal" required class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Nominal Dibayar (Rp) *</label>
+                    <input type="number" id="payNominal" min="1000" required class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 font-bold">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Metode / Rekening Tujuan</label>
+                    <select id="payMetode" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2">
+                        <option value="TRANSFER BRI">TRANSFER BRI (0177-01-001798-56-0)</option>
+                        <option value="TRANSFER BCA">TRANSFER BCA (324-815-1899)</option>
+                        <option value="TUNAI KANTOR">TUNAI KANTOR</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Keterangan</label>
+                    <input type="text" id="payKeterangan" placeholder="Contoh: Pelunasan Tahap 1" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2">
+                </div>
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('paymentModal')" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 rounded-lg font-semibold text-slate-700 cursor-pointer">Batal</button>
+                    <button type="submit" class="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-lg font-bold shadow cursor-pointer">Simpan Pembayaran</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Custom Toast Notification (Pengganti alert()) -->
+    <div id="toastBox" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg border border-slate-700 flex items-center gap-3 text-xs sm:text-sm">
+            <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400 text-base"></i>
+            <span id="toastMessage">Notifikasi sistem</span>
+        </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- JAVASCRIPT LOGIC & STATE MANAGEMENT                                       -->
+    <!-- ========================================================================= -->
+    <script>
+        // Tanggal Simulasi Sistem (disesuaikan agar selisih jatuh tempo sesuai referensi klien)
+        const SYSTEM_TODAY_STR = '2026-11-16'; // Membuat jatuh tempo 13/11/2026 menghasilkan "-3 H" persis seperti gambar klien!
+
+        // Master Data Perusahaan
+        const COMPANIES = {
+            'MRA': {
+                kode: 'MRA',
+                nama: 'MAULANA RAYA ABADI',
+                alamat: 'Ds. Durenan Kec. Durenan<br>Kab. Trenggalek',
+                telp: '0852 3176 1006',
+                rekening: '5. BRI : 0177-01-001798-56-0 / BCA : 324-815-1899'
+            },
+            'ASMP': {
+                kode: 'ASMP',
+                nama: 'CV. AGRO SARANA MAKMUR PERKASA (ASMP)',
+                alamat: 'Jl. Raya Industri Pertanian No. 45<br>Kab. Gresik, Jawa Timur',
+                telp: '0812 3456 7890',
+                rekening: '5. BRI : 0177-01-001798-56-0 / MANDIRI : 140-00-9876543-2'
+            }
+        };
+
+        // Initial Dummy Dataset (Menggabungkan data dari Gambar 1 dan Gambar 2 klien + data tambahan)
+        let invoices = [
+            {
+                id: 1,
+                kode: '13004/ASMP-FJ/XI/2026',
+                perusahaan: 'ASMP',
+                waktuEntry: '13/11/2026 08:02',
+                tglTransaksi: '2026-11-13',
+                tglJatuhTempo: '2026-11-13', // Selisih terhadap 2026-11-16 = -3 H (persis seperti screenshot 1)
+                customer: 'CV AHIMSA BANGKIT UTAMA',
+                kota: 'GRESIK',
+                telp: '0813-3011-8899',
+                petugas: 'YAYUK',
+                jenisBayar: 'KREDIT',
+                pic: 'KOMERSIL',
+                biayaAngkut: 0,
+                diskon: 0,
+                subtotal: 56500000,
+                total: 56500000,
+                sisaKredit: 56500000,
+                statusPelunasan: 'BELUM LUNAS',
+                tglKirim: '13/11/2026',
+                noPol: 'W 9124 UY',
+                sopir: 'SUTRISNO',
+                deleted: false,
+                items: [
+                    { nama: 'NPK PHONSKA PLUS @50KG', gd: 'G1', noSo: '3101602991', sak: 100, beratPerSak: 50, kg: 5000, hargaKg: 11300, subtotal: 56500000 }
+                ]
+            },
+            {
+                id: 2,
+                kode: 'PJ260000003674',
+                perusahaan: 'MRA',
+                waktuEntry: '23/11/2026 09:15',
+                tglTransaksi: '2026-11-23',
+                tglJatuhTempo: '2026-11-23',
+                customer: 'P. HARIS AHEMSA',
+                kota: 'GRESIK',
+                telp: '0822-3152-3919',
+                petugas: 'YAYUK',
+                jenisBayar: 'KREDIT',
+                pic: 'KOMERSIL',
+                biayaAngkut: 0,
+                diskon: 0,
+                subtotal: 19700000,
+                total: 19700000,
+                sisaKredit: 19700000,
+                statusPelunasan: 'BELUM LUNAS',
+                tglKirim: '23/11/2026',
+                noPol: 'AG 8412 UT',
+                sopir: 'HENDRA',
+                deleted: false,
+                items: [
+                    { nama: 'UREA NITREA @50KG', gd: 'G1', noSo: '3101603429', sak: 40, beratPerSak: 50, kg: 2000, hargaKg: 9850, subtotal: 19700000 }
+                ]
+            },
+            {
+                id: 3,
+                kode: 'PJ260000003670',
+                perusahaan: 'MRA',
+                waktuEntry: '14/11/2026 14:20',
+                tglTransaksi: '2026-11-14',
+                tglJatuhTempo: '2026-11-19', // H+3 (Mendekati jatuh tempo)
+                customer: 'UD TANI SUBUR MAKMUR',
+                kota: 'TRENGGALEK',
+                telp: '0852-3344-5566',
+                petugas: 'YAYUK',
+                jenisBayar: 'KREDIT',
+                pic: 'KOMERSIL',
+                biayaAngkut: 350000,
+                diskon: 150000,
+                subtotal: 29550000,
+                total: 29750000,
+                sisaKredit: 14750000, // Sudah dicicil 15 juta
+                statusPelunasan: 'BELUM LUNAS',
+                tglKirim: '14/11/2026',
+                noPol: 'AG 9011 RT',
+                sopir: 'BAMBANG',
+                deleted: false,
+                items: [
+                    { nama: 'UREA NITREA @50KG', gd: 'G1', noSo: '3101603380', sak: 60, beratPerSak: 50, kg: 3000, hargaKg: 9850, subtotal: 29550000 }
+                ]
+            },
+            {
+                id: 4,
+                kode: '13001/ASMP-FJ/XI/2026',
+                perusahaan: 'ASMP',
+                waktuEntry: '10/11/2026 10:05',
+                tglTransaksi: '2026-11-10',
+                tglJatuhTempo: null,
+                customer: 'KPL BERKAH TANI',
+                kota: 'LAMONGAN',
+                telp: '0812-9988-7766',
+                petugas: 'ADMIN',
+                jenisBayar: 'TUNAI',
+                pic: 'SUBSIDI',
+                biayaAngkut: 250000,
+                diskon: 0,
+                subtotal: 12400000,
+                total: 12650000,
+                sisaKredit: 0,
+                statusPelunasan: 'LUNAS',
+                tglKirim: '10/11/2026',
+                noPol: 'S 8821 UJ',
+                sopir: 'JOKO',
+                deleted: false,
+                items: [
+                    { nama: 'PUPUK ZA PETRO @50KG', gd: 'G2', noSo: '3101602811', sak: 40, beratPerSak: 50, kg: 2000, hargaKg: 6200, subtotal: 12400000 }
+                ]
+            },
+            {
+                id: 5,
+                kode: 'PJ260000003665',
+                perusahaan: 'MRA',
+                waktuEntry: '05/11/2026 11:30',
+                tglTransaksi: '2026-11-05',
+                tglJatuhTempo: '2026-11-12',
+                customer: 'CV MITRA AGRO MANDIRI',
+                kota: 'TULUNGAGUNG',
+                telp: '0813-5566-7788',
+                petugas: 'YAYUK',
+                jenisBayar: 'KREDIT',
+                pic: 'KOMERSIL',
+                biayaAngkut: 0,
+                diskon: 0,
+                subtotal: 22250000,
+                total: 22250000,
+                sisaKredit: 0,
+                statusPelunasan: 'LUNAS',
+                tglKirim: '05/11/2026',
+                noPol: 'AG 8112 PP',
+                sopir: 'SLAMET',
+                deleted: false,
+                items: [
+                    { nama: 'SP-36 KOMERSIL @50KG', gd: 'G1', noSo: '3101602700', sak: 50, beratPerSak: 50, kg: 2500, hargaKg: 8900, subtotal: 22250000 }
+                ]
+            },
+            {
+                id: 6,
+                kode: 'PJ260000003661',
+                perusahaan: 'MRA',
+                waktuEntry: '02/11/2026 16:45',
+                tglTransaksi: '2026-11-02',
+                tglJatuhTempo: '2026-11-09',
+                customer: 'TOKO TANI JAYA (BATAL INPUT)',
+                kota: 'KEDIRI',
+                telp: '0857-1122-3344',
+                petugas: 'ADMIN',
+                jenisBayar: 'KREDIT',
+                pic: 'KOMERSIL',
+                biayaAngkut: 0,
+                diskon: 0,
+                subtotal: 9850000,
+                total: 9850000,
+                sisaKredit: 9850000,
+                statusPelunasan: 'BELUM LUNAS',
+                tglKirim: '-',
+                noPol: '-',
+                sopir: '-',
+                deleted: true, // Soft Deleted record untuk menguji checkbox 'Tampilkan Terhapus'
+                items: [
+                    { nama: 'UREA NITREA @50KG', gd: 'G1', noSo: '3101602611', sak: 20, beratPerSak: 50, kg: 1000, hargaKg: 9850, subtotal: 9850000 }
+                ]
+            }
+        ];
+
+        // Dummy History Pembayaran Kredit (Tab 2)
+        let payments = [
+            {
+                noBukti: 'BYR-202611-001',
+                tglBayar: '12/11/2026',
+                kodeFaktur: 'PJ260000003665',
+                customer: 'CV MITRA AGRO MANDIRI',
+                metode: 'TRANSFER BRI',
+                nominal: 22250000,
+                keterangan: 'Pelunasan penuh sesuai jatuh tempo',
+                petugas: 'YAYUK'
+            },
+            {
+                noBukti: 'BYR-202611-002',
+                tglBayar: '15/11/2026',
+                kodeFaktur: 'PJ260000003670',
+                customer: 'UD TANI SUBUR MAKMUR',
+                metode: 'TRANSFER BCA',
+                nominal: 15000000,
+                keterangan: 'Pembayaran termin ke-1',
+                petugas: 'YAYUK'
+            }
+        ];
+
+        let currentlyFilteredInvoices = [];
+
+        // Utility Formatting Functions
+        function formatRupiah(num, withPrefix = false) {
+            const formatted = new Intl.NumberFormat('id-ID', {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 0
+            }).format(num || 0);
+            return withPrefix ? `Rp ${formatted}` : formatted;
+        }
+
+        function formatERPDecimal(num) {
+            return new Intl.NumberFormat('id-ID', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            }).format(num || 0);
+        }
+
+        function formatDateID(isoDate) {
+            if (!isoDate) return '-';
+            const [y, m, d] = isoDate.split('-');
+            return `${d}/${m}/${y}`;
+        }
+
+        // Hitung selisih hari jatuh tempo (e.g. "-3 H", "H-3", "HARI INI")
+        function calculateDueDiff(dueDateIso, statusPelunasan, jenisBayar) {
+            if (jenisBayar === 'TUNAI' || !dueDateIso) {
+                return { label: '-', type: 'neutral', diffDays: 0 };
+            }
+            if (statusPelunasan === 'LUNAS') {
+                return { label: 'LUNAS', type: 'paid', diffDays: 0 };
+            }
+            const today = new Date(SYSTEM_TODAY_STR + 'T00:00:00');
+            const due = new Date(dueDateIso + 'T00:00:00');
+            const diffTime = due - today;
+            const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
+
+            if (diffDays < 0) {
+                return { label: `${diffDays} H`, type: 'overdue', diffDays }; // e.g., "-3 H"
+            } else if (diffDays === 0) {
+                return { label: '0 H', type: 'warning', diffDays: 0 };
+            } else {
+                return { label: `H-${diffDays}`, type: diffDays <= 5 ? 'warning' : 'safe', diffDays };
+            }
+        }
+
+        // Show Custom Toast
+        function showToast(msg, isError = false) {
+            const box = document.getElementById('toastBox');
+            const icon = document.getElementById('toastIcon');
+            const text = document.getElementById('toastMessage');
+            
+            text.textContent = msg;
+            icon.className = isError 
+                ? 'fa-solid fa-circle-exclamation text-rose-400 text-base' 
+                : 'fa-solid fa-circle-check text-emerald-400 text-base';
+            
+            box.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                box.classList.add('translate-y-20', 'opacity-0');
+            }, 3200);
+        }
+
+        // Tab Switching Logic
+        function switchTab(tabName) {
+            ['faktur', 'pembayaran', 'pupuk'].forEach(t => {
+                const btn = document.getElementById(`tabBtn-${t}`);
+                const content = document.getElementById(`tabContent-${t}`);
+                if (t === tabName) {
+                    btn.className = 'tab-btn px-4 py-2.5 text-xs sm:text-sm font-bold rounded-t-lg border-t border-x border-slate-200 bg-white text-emerald-700 shadow-sm -mb-px transition cursor-pointer';
+                    content.classList.remove('hidden');
+                } else {
+                    btn.className = 'tab-btn px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-t-lg border-t border-x border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-200/50 transition cursor-pointer';
+                    content.classList.add('hidden');
+                }
+            });
+
+            if (tabName === 'pembayaran') renderPembayaranTable();
+            if (tabName === 'pupuk') renderPupukRecapTable();
+        }
+
+        // Apply Filters & Render Main Table
+        function applyFilters() {
+            const search = document.getElementById('filterSearch').value.trim().toLowerCase();
+            const perusahaan = document.getElementById('filterPerusahaan').value;
+            const jenisBayar = document.getElementById('filterJenisBayar').value;
+            const status = document.getElementById('filterStatus').value;
+            const pic = document.getElementById('filterPic').value;
+            const tglStart = document.getElementById('filterTglStart').value;
+            const tglEnd = document.getElementById('filterTglEnd').value;
+            const jtEnd = document.getElementById('filterJtEnd').value;
+            const showDeleted = document.getElementById('filterDeleted').checked;
+
+            currentlyFilteredInvoices = invoices.filter(inv => {
+                // Soft delete check
+                if (!showDeleted && inv.deleted) return false;
+
+                // Search Customer or Kode
+                if (search && !inv.customer.toLowerCase().includes(search) && !inv.kode.toLowerCase().includes(search)) {
+                    return false;
+                }
+                if (perusahaan !== 'ALL' && inv.perusahaan !== perusahaan) return false;
+                if (jenisBayar !== 'ALL' && inv.jenisBayar !== jenisBayar) return false;
+                if (status !== 'ALL' && inv.statusPelunasan !== status) return false;
+                if (pic !== 'ALL' && inv.pic !== pic) return false;
+
+                if (tglStart && inv.tglTransaksi < tglStart) return false;
+                if (tglEnd && inv.tglTransaksi > tglEnd) return false;
+                if (jtEnd && inv.tglJatuhTempo && inv.tglJatuhTempo > jtEnd) return false;
+
+                return true;
+            });
+
+            renderFakturTable(currentlyFilteredInvoices);
+            updateSummaryCards(currentlyFilteredInvoices);
+        }
+
+        function resetFilters() {
+            document.getElementById('filterSearch').value = '';
+            document.getElementById('filterPerusahaan').value = 'ALL';
+            document.getElementById('filterJenisBayar').value = 'ALL';
+            document.getElementById('filterStatus').value = 'ALL';
+            document.getElementById('filterPic').value = 'ALL';
+            document.getElementById('filterTglStart').value = '';
+            document.getElementById('filterTglEnd').value = '';
+            document.getElementById('filterJtEnd').value = '';
+            document.getElementById('filterDeleted').checked = false;
+            applyFilters();
+            showToast('Filter tampilan berhasil di-reset');
+        }
+
+        // Update Top Summary Cards
+        function updateSummaryCards(data) {
+            const activeData = data.filter(d => !d.deleted);
+            let totalOmzet = 0;
+            let sisaPiutang = 0;
+            let kreditCount = 0;
+            let overdueCount = 0;
+            let overdueNominal = 0;
+            let totalKg = 0;
+            let totalSak = 0;
+
+            activeData.forEach(inv => {
+                totalOmzet += inv.total;
+                if (inv.statusPelunasan === 'BELUM LUNAS') {
+                    sisaPiutang += inv.sisaKredit;
+                    kreditCount++;
+                    const dueInfo = calculateDueDiff(inv.tglJatuhTempo, inv.statusPelunasan, inv.jenisBayar);
+                    if (dueInfo.type === 'overdue') {
+                        overdueCount++;
+                        overdueNominal += inv.sisaKredit;
+                    }
+                }
+                inv.items.forEach(item => {
+                    totalKg += item.kg;
+                    totalSak += item.sak;
+                });
+            });
+
+            document.getElementById('statTotalOmzet').textContent = formatRupiah(totalOmzet, true);
+            document.getElementById('statTotalFaktur').textContent = `Dari ${activeData.length} faktur aktif`;
+
+            document.getElementById('statSisaPiutang').textContent = formatRupiah(sisaPiutang, true);
+            document.getElementById('statFakturKredit').textContent = `${kreditCount} faktur belum lunas`;
+
+            document.getElementById('statOverdueCount').textContent = `${overdueCount} Faktur`;
+            document.getElementById('statOverdueNominal').textContent = `Senilai ${formatRupiah(overdueNominal, true)}`;
+
+            const tonase = (totalKg / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            document.getElementById('statTotalTon').textContent = `${tonase} Ton`;
+            document.getElementById('statTotalKgSak').textContent = `${formatRupiah(totalKg)} KG (${formatRupiah(totalSak)} Sak)`;
+        }
+
+        // Render Tab 1 Table
+        function renderFakturTable(data) {
+            const tbody = document.getElementById('fakturTableBody');
+            tbody.innerHTML = '';
+
+            if (data.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="13" class="py-8 text-center text-slate-500">
+                            <i class="fa-regular fa-folder-open text-2xl mb-2 block text-slate-400"></i>
+                            Tidak ada data faktur penjualan yang sesuai dengan filter saat ini.
+                        </td>
+                    </tr>
+                `;
+                document.getElementById('tableRowCount').textContent = 'Menampilkan 0 data faktur';
+                return;
+            }
+
+            data.forEach(inv => {
+                const dueInfo = calculateDueDiff(inv.tglJatuhTempo, inv.statusPelunasan, inv.jenisBayar);
+                
+                // Badge styling untuk selisih hari jatuh tempo
+                let dueBadgeClass = 'text-slate-500 font-medium';
+                if (dueInfo.type === 'overdue') dueBadgeClass = 'bg-rose-100 text-rose-700 border border-rose-300 px-1.5 py-0.5 rounded font-bold';
+                else if (dueInfo.type === 'warning') dueBadgeClass = 'bg-amber-100 text-amber-800 border border-amber-300 px-1.5 py-0.5 rounded font-bold';
+                else if (dueInfo.type === 'safe') dueBadgeClass = 'bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-semibold';
+
+                // Status Pelunasan Badge
+                const statusBadge = inv.statusPelunasan === 'BELUM LUNAS'
+                    ? `<span class="text-rose-600 font-bold tracking-tight">BELUM LUNAS</span>`
+                    : `<span class="bg-emerald-100 text-emerald-700 border border-emerald-300 px-2 py-0.5 rounded-full text-[10px] font-bold">LUNAS</span>`;
+
+                const rowBg = inv.deleted ? 'bg-rose-50/60 opacity-70 line-through' : 'hover:bg-blue-50/40 bg-white';
+
+                const tr = document.createElement('tr');
+                tr.className = `${rowBg} transition`;
+                tr.innerHTML = `
+                    <td class="py-2.5 px-3 border-r border-slate-200 font-semibold text-blue-600 hover:underline cursor-pointer" onclick="openPrintModal(${inv.id})" title="Klik untuk pratinjau faktur">
+                        ${inv.kode}
+                    </td>
+                    <td class="py-2.5 px-3 border-r border-slate-200 text-center font-semibold text-slate-700">${inv.perusahaan}</td>
+                    <td class="py-2.5 px-3 border-r border-slate-200 text-slate-600">${inv.waktuEntry}</td>
+                    <td class="py-2.5 px-3 border-r border-slate-200 text-center text-slate-700">${formatDateID(inv.tglTransaksi)}</td>
+                    <td class="py-2.5 px-2 border-r border-slate-100 text-center text-slate-700">${inv.tglJatuhTempo ? formatDateID(inv.tglJatuhTempo) : '-'}</td>
+                    <td class="py-2.5 px-2 border-r border-slate-200 text-center"><span class="${dueBadgeClass}">${dueInfo.label}</span></td>
+                    <td class="py-2.5 px-3 border-r border-slate-200 font-bold text-slate-800">
+                        ${inv.customer}
+                        <span class="block text-[10px] font-normal text-slate-500">${inv.kota} • ${inv.pic}</span>
+                    </td>
+                    <td class="py-2.5 px-3 border-r border-slate-200 text-center text-slate-700">${inv.petugas}</td>
+                    <td class="py-2.5 px-3 border-r border-slate-200 text-right font-mono text-slate-700">${formatERPDecimal(inv.biayaAngkut)}</td>
+                    <td class="py-2.5 px-3 border-r border-slate-200 text-right font-mono font-bold text-slate-900">${formatERPDecimal(inv.total)}</td>
+                    <td class="py-2.5 px-3 border-r border-slate-200 text-center">${statusBadge}</td>
+                    <td class="py-2.5 px-3 border-r border-slate-200 text-right font-mono font-semibold ${inv.sisaKredit > 0 ? 'text-rose-600' : 'text-slate-500'}">
+                        ${formatERPDecimal(inv.sisaKredit)}
+                    </td>
+                    <td class="py-2.5 px-3 text-center">
+                        <div class="flex items-center justify-center gap-1.5">
+                            <button onclick="openPrintModal(${inv.id})" class="text-blue-600 hover:text-blue-800 hover:bg-blue-50 px-2 py-1 rounded border border-blue-200 font-semibold flex items-center gap-1 cursor-pointer" title="Cetak Ulang Faktur & Surat Jalan">
+                                <i class="fa-solid fa-print"></i> Reprint
+                            </button>
+                            ${!inv.deleted && inv.statusPelunasan === 'BELUM LUNAS' ? `
+                                <button onclick="openPaymentModal(${inv.id})" class="text-amber-700 hover:bg-amber-50 px-2 py-1 rounded border border-amber-300 font-semibold cursor-pointer" title="Input Pembayaran Cicilan">
+                                    <i class="fa-solid fa-coins"></i> Bayar
+                                </button>
+                            ` : ''}
+                            ${!inv.deleted ? `
+                                <button onclick="toggleSoftDelete(${inv.id})" class="text-slate-400 hover:text-rose-600 p-1 rounded cursor-pointer" title="Hapus Transaksi (Soft Delete)">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            ` : `
+                                <button onclick="toggleSoftDelete(${inv.id})" class="text-emerald-600 hover:underline text-[11px] font-bold cursor-pointer">
+                                    Pulihkan
+                                </button>
+                            `}
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            document.getElementById('tableRowCount').textContent = `Menampilkan ${data.length} data faktur penjualan`;
+        }
+
+        // Render Tab 2: Laporan Pembayaran Kredit
+        function renderPembayaranTable() {
+            const tbody = document.getElementById('pembayaranTableBody');
+            tbody.innerHTML = payments.map(p => `
+                <tr class="hover:bg-slate-50">
+                    <td class="py-2.5 px-3 border-r border-slate-200 font-semibold text-slate-800">${p.noBukti}</td>
+                    <td class="py-2.5 px-3 border-r border-slate-200">${p.tglBayar}</td>
+                    <td class="py-2.5 px-3 border-r border-slate-200 font-semibold text-blue-600">${p.kodeFaktur}</td>
+                    <td class="py-2.5 px-3 border-r border-slate-200 font-bold text-slate-800">${p.customer}</td>
+                    <td class="py-2.5 px-3 border-r border-slate-200 text-center"><span class="bg-slate-100 px-2 py-0.5 rounded border border-slate-300 font-medium">${p.metode}</span></td>
+                    <td class="py-2.5 px-3 border-r border-slate-200 text-right font-mono font-bold text-emerald-700">${formatERPDecimal(p.nominal)}</td>
+                    <td class="py-2.5 px-3 border-r border-slate-200 text-slate-600">${p.keterangan || '-'}</td>
+                    <td class="py-2.5 px-3 text-center">${p.petugas}</td>
+                </tr>
+            `).join('');
+        }
+
+        // Render Tab 3: Laporan Pupuk Terjual (Agregasi Sak, KG, Ton)
+        function renderPupukRecapTable() {
+            const recapMap = {};
+            invoices.filter(i => !i.deleted).forEach(inv => {
+                inv.items.forEach(item => {
+                    const key = `${item.nama}|${inv.pic}|${item.gd}`;
+                    if (!recapMap[key]) {
+                        recapMap[key] = {
+                            nama: item.nama,
+                            pic: inv.pic,
+                            gd: item.gd,
+                            sak: 0,
+                            kg: 0,
+                            nilai: 0
+                        };
+                    }
+                    recapMap[key].sak += item.sak;
+                    recapMap[key].kg += item.kg;
+                    recapMap[key].nilai += item.subtotal;
+                });
+            });
+
+            const rows = Object.values(recapMap);
+            const tbody = document.getElementById('pupukTableBody');
+            let sumSak = 0, sumKg = 0, sumNilai = 0;
+
+            tbody.innerHTML = rows.map((r, idx) => {
+                sumSak += r.sak;
+                sumKg += r.kg;
+                sumNilai += r.nilai;
+                const ton = (r.kg / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-2.5 px-3 border-r border-slate-200 text-center">${idx + 1}</td>
+                        <td class="py-2.5 px-3 border-r border-slate-200 font-bold text-slate-800">${r.nama}</td>
+                        <td class="py-2.5 px-3 border-r border-slate-200 text-center">
+                            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${r.pic === 'KOMERSIL' ? 'bg-blue-100 text-blue-700' : 'bg-purple-100 text-purple-700'}">${r.pic}</span>
+                        </td>
+                        <td class="py-2.5 px-3 border-r border-slate-200 text-center font-semibold">${r.gd}</td>
+                        <td class="py-2.5 px-3 border-r border-slate-200 text-right font-mono font-semibold">${formatRupiah(r.sak)} Sak</td>
+                        <td class="py-2.5 px-3 border-r border-slate-200 text-right font-mono font-semibold text-slate-700">${formatRupiah(r.kg)} KG</td>
+                        <td class="py-2.5 px-3 border-r border-slate-200 text-right font-mono font-bold text-emerald-700">${ton} Ton</td>
+                        <td class="py-2.5 px-3 text-right font-mono font-bold text-slate-900">${formatERPDecimal(r.nilai)}</td>
+                    </tr>
+                `;
+            }).join('') + `
+                <tr class="bg-slate-100 font-bold border-t-2 border-slate-300">
+                    <td colspan="4" class="py-2.5 px-3 text-right uppercase">Total Akumulasi Penjualan Pupuk :</td>
+                    <td class="py-2.5 px-3 text-right font-mono">${formatRupiah(sumSak)} Sak</td>
+                    <td class="py-2.5 px-3 text-right font-mono">${formatRupiah(sumKg)} KG</td>
+                    <td class="py-2.5 px-3 text-right font-mono text-emerald-700">${(sumKg/1000).toLocaleString('id-ID', {minimumFractionDigits:2})} Ton</td>
+                    <td class="py-2.5 px-3 text-right font-mono">${formatERPDecimal(sumNilai)}</td>
+                </tr>
+            `;
+        }
+
+        // Soft Delete / Restore
+        function toggleSoftDelete(id) {
+            const inv = invoices.find(i => i.id === id);
+            if (!inv) return;
+            inv.deleted = !inv.deleted;
+            applyFilters();
+            showToast(inv.deleted ? `Faktur ${inv.kode} dipindahkan ke arsip terhapus` : `Faktur ${inv.kode} berhasil dipulihkan`);
+        }
+
+        // Export to Real CSV File
+        function exportToCSV() {
+            if (currentlyFilteredInvoices.length === 0) {
+                showToast('Tidak ada data untuk diunduh', true);
+                return;
+            }
+            const headers = ['KODE NOTA', 'PERUSAHAAN', 'WAKTU ENTRY', 'TGL TRANSAKSI', 'JATUH TEMPO', 'CUSTOMER', 'KOTA', 'PETUGAS', 'BIAYA ANGKUT', 'TOTAL', 'PELUNASAN', 'SISA KREDIT'];
+            const csvRows = [headers.join(',')];
+
+            currentlyFilteredInvoices.forEach(inv => {
+                const row = [
+                    `"${inv.kode}"`,
+                    `"${inv.perusahaan}"`,
+                    `"${inv.waktuEntry}"`,
+                    `"${formatDateID(inv.tglTransaksi)}"`,
+                    `"${inv.tglJatuhTempo ? formatDateID(inv.tglJatuhTempo) : '-'}"`,
+                    `"${inv.customer}"`,
+                    `"${inv.kota}"`,
+                    `"${inv.petugas}"`,
+                    inv.biayaAngkut,
+                    inv.total,
+                    `"${inv.statusPelunasan}"`,
+                    inv.sisaKredit
+                ];
+                csvRows.push(row.join(','));
+            });
+
+            const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Laporan_Penjualan_Pupuk_${SYSTEM_TODAY_STR}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('File Excel (CSV) berhasil diunduh');
+        }
+
+        // =========================================================================
+        // MODAL 1: INVOICE / SURAT JALAN PRINT PREVIEW
+        // =========================================================================
+        function openPrintModal(id) {
+            const inv = invoices.find(i => i.id === id);
+            if (!inv) return;
+
+            const comp = COMPANIES[inv.perusahaan] || COMPANIES['MRA'];
+
+            document.getElementById('docCompanyName').textContent = comp.nama;
+            document.getElementById('docCompanyAddress').innerHTML = comp.alamat;
+            document.getElementById('docCompanyPhone').textContent = `No. HP / WA : ${comp.telp}`;
+            document.getElementById('docRekening').textContent = comp.rekening;
+
+            document.getElementById('docCustomerName').textContent = inv.customer;
+            document.getElementById('docCustomerCity').textContent = inv.kota;
+            document.getElementById('docCustomerPhone').textContent = inv.telp || '-';
+
+            document.getElementById('docNoNota').textContent = inv.kode;
+            document.getElementById('docTglTransaksi').textContent = formatDateID(inv.tglTransaksi);
+            document.getElementById('docJenisBayar').textContent = inv.jenisBayar === 'KREDIT' ? 'Kredit' : 'Tunai';
+            document.getElementById('docJatuhTempo').textContent = inv.tglJatuhTempo ? formatDateID(inv.tglJatuhTempo) : formatDateID(inv.tglTransaksi);
+            document.getElementById('docPic').textContent = inv.pic;
+
+            document.getElementById('docTglKirim').textContent = inv.tglKirim || formatDateID(inv.tglTransaksi);
+            document.getElementById('docNoPol').textContent = inv.noPol || '-';
+            document.getElementById('docSopirName').textContent = inv.sopir || '-';
+
+            // Render Items
+            const itemsBody = document.getElementById('docItemsBody');
+            itemsBody.innerHTML = inv.items.map((item, idx) => `
+                <tr>
+                    <td class="py-1.5 px-1 text-left">${idx + 1}</td>
+                    <td class="py-1.5 px-1 text-left font-medium">${item.nama}</td>
+                    <td class="py-1.5 px-1 text-center">${item.gd}</td>
+                    <td class="py-1.5 px-1 text-left">${item.noSo}</td>
+                    <td class="py-1.5 px-1 text-right">${formatRupiah(item.sak)}</td>
+                    <td class="py-1.5 px-1 text-right">${formatRupiah(item.kg)} &nbsp; KG</td>
+                    <td class="py-1.5 px-1 text-right">${formatRupiah(item.hargaKg)}</td>
+                    <td class="py-1.5 px-1 text-right font-medium">${formatRupiah(item.subtotal)}</td>
+                </tr>
+            `).join('');
+
+            document.getElementById('docSubTotal').textContent = formatRupiah(inv.subtotal);
+            document.getElementById('docDiskon').textContent = formatRupiah(inv.diskon);
+            
+            const bAngkutRow = document.getElementById('docBiayaAngkutRow');
+            if (inv.biayaAngkut > 0) {
+                bAngkutRow.classList.remove('hidden');
+                document.getElementById('docBiayaAngkut').textContent = formatRupiah(inv.biayaAngkut);
+            } else {
+                bAngkutRow.classList.add('hidden');
+            }
+
+            document.getElementById('docGrandTotal').textContent = formatRupiah(inv.total);
+
+            const modal = document.getElementById('printModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        // =========================================================================
+        // MODAL 2: BUAT FAKTUR BARU
+        // =========================================================================
+        function openNewInvoiceModal() {
+            document.getElementById('inTglTransaksi').value = SYSTEM_TODAY_STR;
+            document.getElementById('inJatuhTempo').value = '2026-11-30';
+            recalculateNewInvoice();
+            const modal = document.getElementById('newInvoiceModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function toggleJatuhTempoInput() {
+            const jenis = document.getElementById('inJenisBayar').value;
+            const wrapper = document.getElementById('inJatuhTempoWrapper');
+            wrapper.style.opacity = jenis === 'TUNAI' ? '0.4' : '1';
+            document.getElementById('inJatuhTempo').disabled = (jenis === 'TUNAI');
+        }
+
+        function onProductChange() {
+            const sel = document.getElementById('inProduk');
+            const opt = sel.options[sel.selectedIndex];
+            const harga = opt.getAttribute('data-harga');
+            document.getElementById('inHargaKg').value = harga;
+            recalculateNewInvoice();
+        }
+
+        function recalculateNewInvoice() {
+            const sak = parseFloat(document.getElementById('inQtySak').value) || 0;
+            const hargaKg = parseFloat(document.getElementById('inHargaKg').value) || 0;
+            const biayaAngkut = parseFloat(document.getElementById('inBiayaAngkut').value) || 0;
+            const diskon = parseFloat(document.getElementById('inDiskon').value) || 0;
+
+            const kg = sak * 50; // 1 Sak = 50 KG
+            const subtotal = kg * hargaKg;
+            const grandTotal = Math.max(0, subtotal + biayaAngkut - diskon);
+
+            document.getElementById('inQtyKgDisplay').value = `${formatRupiah(kg)} KG`;
+            document.getElementById('inSubtotalDisplay').value = formatRupiah(subtotal);
+            document.getElementById('inGrandTotalDisplay').textContent = formatRupiah(grandTotal, true);
+        }
+
+        function submitNewInvoice(e) {
+            e.preventDefault();
+            const perusahaan = document.getElementById('inPerusahaan').value;
+            const tglTransaksi = document.getElementById('inTglTransaksi').value;
+            const pic = document.getElementById('inPic').value;
+            const customer = document.getElementById('inCustomer').value.trim().toUpperCase();
+            const kota = document.getElementById('inKota').value.trim().toUpperCase();
+            const telp = document.getElementById('inTelp').value.trim();
+            const jenisBayar = document.getElementById('inJenisBayar').value;
+            const tglJatuhTempo = jenisBayar === 'KREDIT' ? document.getElementById('inJatuhTempo').value : null;
+
+            const produk = document.getElementById('inProduk').value;
+            const gd = document.getElementById('inGudang').value;
+            const noSo = document.getElementById('inNomorSo').value.trim();
+            const sak = parseFloat(document.getElementById('inQtySak').value) || 0;
+            const kg = sak * 50;
+            const hargaKg = parseFloat(document.getElementById('inHargaKg').value) || 0;
+            const subtotal = kg * hargaKg;
+            const biayaAngkut = parseFloat(document.getElementById('inBiayaAngkut').value) || 0;
+            const diskon = parseFloat(document.getElementById('inDiskon').value) || 0;
+            const total = Math.max(0, subtotal + biayaAngkut - diskon);
+
+            const noPol = document.getElementById('inNoPol').value.trim().toUpperCase();
+            const sopir = document.getElementById('inSopir').value.trim().toUpperCase();
+
+            // Generate Nomor Nota Otomatis sesuai format perusahaan
+            const nextSeq = 3675 + invoices.length;
+            const kode = perusahaan === 'MRA' 
+                ? `PJ26000000${nextSeq}` 
+                : `1300${invoices.length + 1}/ASMP-FJ/XI/2026`;
+
+            const newInv = {
+                id: Date.now(),
+                kode,
+                perusahaan,
+                waktuEntry: `${formatDateID(SYSTEM_TODAY_STR)} 10:30`,
+                tglTransaksi,
+                tglJatuhTempo,
+                customer,
+                kota,
+                telp,
+                petugas: 'YAYUK',
+                jenisBayar,
+                pic,
+                biayaAngkut,
+                diskon,
+                subtotal,
+                total,
+                sisaKredit: jenisBayar === 'KREDIT' ? total : 0,
+                statusPelunasan: jenisBayar === 'KREDIT' ? 'BELUM LUNAS' : 'LUNAS',
+                tglKirim: formatDateID(tglTransaksi),
+                noPol: noPol || '-',
+                sopir: sopir || '-',
+                deleted: false,
+                items: [
+                    { nama: produk, gd, noSo, sak, beratPerSak: 50, kg, hargaKg, subtotal }
+                ]
+            };
+
+            invoices.unshift(newInv);
+            closeModal('newInvoiceModal');
+            document.getElementById('newInvoiceForm').reset();
+            applyFilters();
+            showToast(`Faktur ${kode} berhasil diterbitkan!`);
+            
+            // Langsung buka pratinjau cetak agar user merasakan alur ERP nyata
+            setTimeout(() => openPrintModal(newInv.id), 400);
+        }
+
+        // =========================================================================
+        // MODAL 3: PEMBAYARAN CICILAN KREDIT
+        // =========================================================================
+        function openPaymentModal(preselectId = null) {
+            const unpaid = invoices.filter(i => !i.deleted && i.statusPelunasan === 'BELUM LUNAS');
+            if (unpaid.length === 0) {
+                showToast('Semua faktur kredit sudah berstatus LUNAS!', false);
+                return;
+            }
+
+            const select = document.getElementById('payFakturSelect');
+            select.innerHTML = unpaid.map(u => `
+                <option value="${u.id}" ${u.id === preselectId ? 'selected' : ''}>
+                    ${u.kode} - ${u.customer} (Sisa: ${formatRupiah(u.sisaKredit, true)})
+                </option>
+            `).join('');
+
+            document.getElementById('payTanggal').value = SYSTEM_TODAY_STR;
+            onSelectPayFaktur();
+
+            const modal = document.getElementById('paymentModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function onSelectPayFaktur() {
+            const id = parseInt(document.getElementById('payFakturSelect').value);
+            const inv = invoices.find(i => i.id === id);
+            if (inv) {
+                document.getElementById('paySisaInfo').textContent = formatRupiah(inv.sisaKredit, true);
+                document.getElementById('payNominal').value = inv.sisaKredit;
+                document.getElementById('payNominal').max = inv.sisaKredit;
+            }
+        }
+
+        function submitPayment(e) {
+            e.preventDefault();
+            const id = parseInt(document.getElementById('payFakturSelect').value);
+            const inv = invoices.find(i => i.id === id);
+            if (!inv) return;
+
+            const nominal = parseFloat(document.getElementById('payNominal').value) || 0;
+            if (nominal <= 0 || nominal > inv.sisaKredit) {
+                showToast('Nominal pembayaran melebihi sisa kredit!', true);
+                return;
+            }
+
+            inv.sisaKredit -= nominal;
+            if (inv.sisaKredit <= 0) {
+                inv.sisaKredit = 0;
+                inv.statusPelunasan = 'LUNAS';
+            }
+
+            payments.unshift({
+                noBukti: `BYR-202611-00${payments.length + 1}`,
+                tglBayar: formatDateID(document.getElementById('payTanggal').value),
+                kodeFaktur: inv.kode,
+                customer: inv.customer,
+                metode: document.getElementById('payMetode').value,
+                nominal,
+                keterangan: document.getElementById('payKeterangan').value.trim() || 'Pembayaran angsuran kredit',
+                petugas: 'YAYUK'
+            });
+
+            closeModal('paymentModal');
+            applyFilters();
+            renderPembayaranTable();
+            showToast(`Pembayaran ${formatRupiah(nominal, true)} untuk ${inv.kode} berhasil dicatat!`);
+        }
+
+        function closeModal(modalId) {
+            const modal = document.getElementById(modalId);
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // Initialize App on Load
+        window.onload = function() {
+            applyFilters();
+        };
+    </script>
+</body>
+</html>
